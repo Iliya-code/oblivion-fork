@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,11 +10,13 @@ import '../../data/services/app_icon_cache.dart';
 import '../../data/services/tunnel_channel.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_providers.dart';
+import '../providers/log_providers.dart';
 import '../providers/tunnel_providers.dart';
 import '../widgets/pickers.dart';
 import '../widgets/reconnect_banner.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/settings_list.dart';
+
 
 String splitModeTitle(L10n l10n, SplitTunnelMode value) => switch (value) {
   SplitTunnelMode.disabled => l10n.splitTunnelDisabled,
@@ -43,11 +46,15 @@ class AppEntry {
 final installedAppsProvider = FutureProvider<List<AppEntry>>((ref) async {
   final includeSystem = ref.watch(_showSystemAppsProvider);
 
+  final log = ref.read(logBookProvider.notifier);
+  final watch = Stopwatch()..start();
+
   try {
     final apps = await ref
         .watch(tunnelChannelProvider)
         .installedApps(includeSystem: includeSystem);
-
+    log.app('apps loaded in ${watch.elapsedMilliseconds} ms');
+    
     final entries = <AppEntry>[
       for (final app in apps)
         AppEntry(
@@ -89,8 +96,13 @@ class _SplitTunnelScreenState extends ConsumerState<SplitTunnelScreen> {
   @override
   void initState() {
     super.initState();
+    final watch = Stopwatch()..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.invalidate(installedAppsProvider);
+      if (!mounted) return;
+      ref.read(logBookProvider.notifier).app(
+        'split screen built in ${watch.elapsedMilliseconds} ms',
+      );
+      ref.invalidate(installedAppsProvider);
     });
   }
 
